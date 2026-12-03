@@ -1,13 +1,16 @@
 ---
 name: add-metadata-field
-description: Add a new metadata field to da-metadata-schema from a TDRD "New Metadata Field" Jira card. Use when asked to "add new metadata field <Jira link or key>" or to implement a TDRD card that introduces a metadata property (base schema, config.json downloads/exports, validation messages, quick guide).
+description: Add a new metadata field from a TDRD "New Metadata Field" Jira card, in da-metadata-schema (base schema, config.json downloads/exports, validation messages, quick guide) and tdr-consignment-api-data (FileProperty DB migration). Use when asked to "add new metadata field <Jira link or key>" or to implement a TDRD card that introduces a metadata property.
 ---
 
 # Add a new metadata field from a Jira card
 
 The Jira card link or key is: $ARGUMENTS
 
-Work in the `da-metadata-schema` repository root. Paths below are relative to it (when users say `main/...` they mean the `main` branch, not a folder).
+Two local repositories are changed, each on its own branch with its own commit:
+
+- `da-metadata-schema` (this repository) — steps 2–10. Paths are relative to its root (when users say `main/...` they mean the `main` branch, not a folder).
+- `tdr-consignment-api-data` — step 11. Expected at `../tdr-consignment-api-data` (sibling of this repo). If it is not there, ask the user for its path; do not clone it without asking.
 
 ## 1. Read the card
 
@@ -155,6 +158,49 @@ Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 
 Do not push or open a PR unless asked.
 
-## 11. Report
+## 11. FileProperty migration — `tdr-consignment-api-data`
 
-Summarise briefly: files changed, column indexes chosen, `tdrDataLoadHeader` and description used (as these are inferred), and card items outside this repo that still need doing (e.g. "Add the new property in FileProperty table for export" in the consignment API/DB, "Update E2E Tests", Data Services sign-off before production deploy).
+Every new field needs a row in the `FileProperty` table, added by a Flyway migration in `lambda/src/main/resources/db/migration/`.
+
+1. In `../tdr-consignment-api-data`, ensure the working tree is clean, then `git fetch origin && git switch master && git pull --ff-only origin master`.
+2. Create the branch with the **same name** as the da-metadata-schema branch (e.g. `TDRD-1891-op-resolve-witness-reference-number`). If it already exists, switch to it and check whether the migration already exists (`grep -rl "'<system_name>'" lambda/src/main/resources/db/migration`) — don't add it twice.
+3. Pick the next version: highest `V<number>` in the migration folder + 1, compared numerically (`ls lambda/src/main/resources/db/migration | sort -V | tail`; ignore the lower-case `v105__...` file). Check no open PR/remote branch already uses that number (`gh pr list --repo nationalarchives/tdr-consignment-api-data --state open` and `git branch -r`); if one does, use the next free number and tell the user.
+4. Create `V<next>__add_<system_name>_to_file_properties.sql` (snake_case name, double underscore) following the latest FileProperty migration (`V2181__add_file_properties.sql`):
+
+   ```sql
+   -- Add WitnessReferenceNumber property
+
+   INSERT INTO "FileProperty" ("Name", "FullName", "Datatype")
+   VALUES ('WitnessReferenceNumber', 'witness_reference_number', 'text');
+   ```
+
+   - `Name` = the `tdrDataLoadHeader` used in config.json (PascalCase).
+   - `FullName` = the system column name (snake_case).
+   - `Datatype` from the base schema type (as used by existing rows): string, enum or array → `text`; date → `datetime`; integer → `integer`; boolean → `boolean`; number → `decimal`.
+   - Multiple fields from one card may share one migration with multiple `VALUES` rows.
+5. Verify by applying **all** migrations to a throwaway Postgres (requires Docker; use a non-default port so you don't clash with a local DB on 5432):
+
+   ```bash
+   docker run -d --rm --name fileprop-check -e POSTGRES_USER=tdr -e POSTGRES_PASSWORD=password \
+     -e POSTGRES_DB=consignmentapi -p 55432:5432 postgres:17
+   until docker exec fileprop-check pg_isready -U tdr -d consignmentapi; do sleep 1; done; sleep 2
+   DB_PORT=55432 sbt -batch flywayMigrate
+   docker exec fileprop-check psql -U tdr -d consignmentapi \
+     -c "SELECT \"Name\",\"FullName\",\"Datatype\" FROM \"FileProperty\" WHERE \"FullName\" = '<system_name>';"
+   docker stop fileprop-check
+   ```
+
+   The migration must apply successfully and the query must return the new row. Always stop the container, even on failure. If Docker isn't available, say the migration was not executed.
+6. Commit only the migration file:
+
+   ```
+   TDRD-<number> - Add <system_name> to FileProperty table
+
+   Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+   ```
+
+   Do not push or open a PR unless asked.
+
+## 12. Report
+
+Summarise briefly for both repositories: branch, commit, files changed, column indexes chosen, migration version, and the `tdrDataLoadHeader`/`Name` and description used (as these are inferred). List card items still outstanding (e.g. "Update E2E Tests", Data Services sign-off before production deploy).
