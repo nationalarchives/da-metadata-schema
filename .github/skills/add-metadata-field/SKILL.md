@@ -60,7 +60,7 @@ Add a `configItems` entry inserted **immediately before the `asset_id` entry** (
   "key": "witness_reference_number",
   "$ref": "classpath:/metadata-schema/baseSchema.schema.json#/properties/witness_reference_number",
   "propertyType": "Supplied",
-  "expectedTDRHeader": false,
+  "expectedTDRHeader": true,
   "allowExport": true,
   "alternateKeys": [
     {
@@ -89,14 +89,20 @@ Mapping rules:
 |---|---|
 | User-facing column name | `alternateKeys[0].tdrFileHeader` |
 | (not on card) DB/data-load name | `alternateKeys[0].tdrDataLoadHeader` = system name in PascalCase (`witness_reference_number` → `WitnessReferenceNumber`) unless the card specifies one |
-| Added to the user-facing metadata download | `domain: "MetadataDownloadTemplate"` and `expectedTDRHeader: true` |
-| NOT in the user-facing download ("TNA User download ONLY") | `expectedTDRHeader: false` |
+| Added to the user-facing metadata download | `domain: "MetadataDownloadTemplate"`, `editable` per card |
 | TNA User metadata download | `domain: "MetadataReviewDetailTemplate"`, `editable` per card |
 | Bagit Export / TDR Export `file-metadata.csv` | `domain: "BagitExportTemplate"`, `editable: false`, `allowExport: true` |
 | Not exported | `allowExport: false`, no `BagitExportTemplate` output |
 | `Column index: end` | (highest existing `columnIndex` for **that domain**) + 1 |
 | A specific column index | use it, then shift later columns in that domain up by 1 so indexes stay unique |
 | User-supplied field | `propertyType: "Supplied"` |
+
+`expectedTDRHeader` controls whether the column is **allowed in an uploaded metadata CSV**. It is not about which download the field appears in. `tdr-draft-metadata-validator` (`validateAdditionalHeaders` in the `tdr-draft-metadata-checks` lambda) rejects the whole upload with `ADDITIONAL_HEADER` if any column maps to a property whose `expectedTDRHeader` is not `true`. Users and TNA users edit the `MetadataDownloadTemplate` / `MetadataReviewDetailTemplate` downloads and upload them again, so:
+
+- `editable: true` in `MetadataDownloadTemplate` **or** `MetadataReviewDetailTemplate` → `expectedTDRHeader: true`. This includes "TNA User download ONLY" fields, e.g. `inventor`.
+- Otherwise (BagIt export only, or non-editable display only) → `expectedTDRHeader: false`, e.g. `citable_ref_prefix`, `held_by`.
+
+`ConfigUtilsSpec` enforces the first rule ("mark properties that are editable in a re-uploadable download as expected TDR headers").
 
 Compute the current highest index per domain rather than guessing:
 
