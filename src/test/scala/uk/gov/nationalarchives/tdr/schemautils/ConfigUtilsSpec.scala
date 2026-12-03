@@ -194,6 +194,19 @@ class ConfigUtilsSpec extends AnyWordSpec {
       }
     }
 
+    "mark properties that are editable in a re-uploadable download as expected TDR headers" in {
+      val metadataConfiguration = ConfigUtils.loadConfiguration
+      val expectedTDRHeader = metadataConfiguration.propertyToOutputMapper("expectedTDRHeader")
+
+      List("MetadataDownloadTemplate", "MetadataReviewDetailTemplate").foreach { template =>
+        metadataConfiguration.downloadFileDisplayProperties(template).filter(_.editable).foreach { property =>
+          withClue(s"${property.key} is editable in $template: ") {
+            expectedTDRHeader(property.key) shouldBe "true"
+          }
+        }
+      }
+    }
+
     "return an empty list for an invalid domain" in {
       val metadataConfiguration = ConfigUtils.loadConfiguration
       metadataConfiguration.downloadFileDisplayProperties("InvalidDomain") shouldBe empty
