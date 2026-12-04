@@ -144,7 +144,7 @@ Only if the card asks (skip if it says "DO NOT ADD TO QUICK GUIDE" or the field 
 
 ## 9. Validate
 
-Before validation, check Maven Central for the latest stable versions of the Scala project's declared dependencies, including the meta-build dependencies and sbt plugins (`project/Dependencies.scala`, `project/generator-deps.sbt`, and `project/plugins.sbt`), and update them. Keep related versions aligned and exclude pre-releases. Check the latest stable Scala version in the existing binary-compatible Scala line; do not silently migrate to a new Scala major version.
+Before validation, check Maven Central for the latest stable versions of the Scala project's declared dependencies, including the meta-build dependencies and sbt plugins (`project/Dependencies.scala`, `project/generator-deps.sbt`, and `project/plugins.sbt`), and update them. Apply the same dependency review in all three repositories: inspect their current build files, dependency overrides, build and test dependencies, meta-build dependencies and sbt plugins rather than assuming they use the same layout. Keep related versions aligned and exclude pre-releases, unless the project already uses a pre-release and no stable release is available. Check the latest stable Scala version in the existing binary-compatible Scala line; do not silently migrate to a new Scala major version.
 
 Handle compatibility changes required by dependency upgrades and run the full tests below. If a major upgrade may break downstream consumers or requires a significant migration, ask the user whether to adopt it or use the latest compatible release. Report any dependency that cannot be updated to its latest stable release, its latest version, and the reason.
 
@@ -167,7 +167,7 @@ TDRD-<number> - Add <system_name> metadata field
 Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 ```
 
-Do not push or open a PR unless asked.
+Push and create the PR as described in step 13.
 
 ## 11. FileProperty migration — `tdr-consignment-api-data`
 
@@ -189,7 +189,8 @@ Every new field needs a row in the `FileProperty` table, added by a Flyway migra
    - `FullName` = the system column name (snake_case).
    - `Datatype` from the base schema type (as used by existing rows): string, enum or array → `text`; date → `datetime`; integer → `integer`; boolean → `boolean`; number → `decimal`.
    - Multiple fields from one card may share one migration with multiple `VALUES` rows.
-5. Verify by applying **all** migrations to a throwaway Postgres (requires Docker; use a non-default port so you don't clash with a local DB on 5432):
+5. Review and update this repository's Scala dependencies, overrides, and sbt plugins as described in step 9. Inspect `build.sbt`, `project/Dependencies.scala`, `project/plugins.sbt`, and any other relevant build files. Run its existing tests and any checks needed for dependency changes.
+6. Verify by applying **all** migrations to a throwaway Postgres (requires Docker; use a non-default port so you don't clash with a local DB on 5432):
 
    ```bash
    docker run -d --rm --name fileprop-check -e POSTGRES_USER=tdr -e POSTGRES_PASSWORD=password \
@@ -202,7 +203,7 @@ Every new field needs a row in the `FileProperty` table, added by a Flyway migra
    ```
 
    The migration must apply successfully and the query must return the new row. Always stop the container, even on failure. If Docker isn't available, say the migration was not executed.
-6. Commit only the migration file:
+7. Commit only the migration and intended dependency changes:
 
    ```
    TDRD-<number> - Add <system_name> to FileProperty table
@@ -210,7 +211,7 @@ Every new field needs a row in the `FileProperty` table, added by a Flyway migra
    Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
    ```
 
-   Do not push or open a PR unless asked.
+   Push and create the PR as described in step 13.
 
 ## 12. Export project — `tdr-consignment-export`
 
@@ -225,8 +226,14 @@ Every new field needs a row in the `FileProperty` table, added by a Flyway migra
 3. Set `schemaConfig` in `project/Dependencies.scala` to the locally published schema version and confirm the export tests actually resolve its new fields. Check and update the latest stable compatible versions of the export project's dependencies, overrides, and sbt plugins; keep dependency families aligned. Follow the compatibility and reporting guidance in step 9.
 4. If the field is included in `BagitExportTemplate`, update `bagit-export/src/test/scala/uk/gov/nationalarchives/consignmentexport/BagAdditionalFilesSpec.scala` for its ordered properties, CSV headers and values in both Standard and Judgment transfers. Include a populated field value and verify absent values, including folders. Preserve tests for other fields.
 5. Run `sbt -batch test` in the export repository and inspect the diff. If integration tests require unavailable services, report the exact limitation; do not claim they passed.
-6. Commit only the intended export changes with the Copilot co-author trailer and push the new export branch. A locally published `-SNAPSHOT` is not necessarily available to CI or other developers: ask the user before committing an unavailable dependency version. If they choose the expected non-snapshot release version, use it for the commit and explain that CI must be rerun after publication. Do not pretend that passing against a local artifact proves remote builds will work.
+6. Commit only the intended export changes with the Copilot co-author trailer. A locally published `-SNAPSHOT` is not necessarily available to CI or other developers: ask the user before committing an unavailable dependency version. If they choose the expected non-snapshot release version, use it for the commit and explain that CI must be rerun after publication. Do not pretend that passing against a local artifact proves remote builds will work. Push and create the PR as described in step 13.
 
-## 13. Report
+## 13. Push and create pull requests
 
-Summarise briefly for all three repositories: branch, commit and push status, files changed, column indexes chosen, migration version, and the `tdrDataLoadHeader`/`Name` and description used (as these are inferred). Include test results, dependency upgrade blockers and any locally published snapshot dependency; list card items still outstanding (e.g. "Update E2E Tests", Data Services sign-off before production deploy).
+For each repository with changes, push its branch to `origin` and create a pull request against that repository's default branch using `gh pr create`. Check for an existing PR for the branch first and reuse it rather than creating a duplicate. Honour an explicit user request not to push or create PRs.
+
+Use the Jira key and field name in the title. In each PR describe the changes, tests and any limitations, and link the Jira card and related PRs across the repositories. If verification is incomplete or an export dependency is awaiting publication, create a draft PR and state what remains, including the need to rerun CI after release. Do not merge the PRs.
+
+## 14. Report
+
+Summarise briefly for all three repositories: branch, commit, push status and PR link, files changed, column indexes chosen, migration version, and the `tdrDataLoadHeader`/`Name` and description used (as these are inferred). Include test results, dependency upgrade blockers and any locally published snapshot dependency; list card items still outstanding (e.g. "Update E2E Tests", Data Services sign-off before production deploy).
