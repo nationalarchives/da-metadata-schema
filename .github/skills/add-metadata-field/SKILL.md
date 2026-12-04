@@ -234,6 +234,12 @@ For each repository with changes, push its branch to `origin` and create a pull 
 
 Use the Jira key and field name in the title. In each PR describe the changes, tests and any limitations, and link the Jira card and related PRs across the repositories. If verification is incomplete or an export dependency is awaiting publication, create a draft PR and state what remains, including the need to rerun CI after release. Do not merge the PRs.
 
-## 14. Report
+## 14. Optional environmental override
+
+After completing the metadata field workflow, use `ask_user` to offer an environmental override for testing the field before production. If the user agrees, invoke the `add-environmental-override` skill with the Jira key, field name, schema branch and requested environments; otherwise leave the field as implemented. If an override has already been completed, do not repeat it.
+
+After adding an override, ensure the existing schema PR reflects the new commits. Re-publish the changed schema locally and re-run the relevant export tests with the override enabled; check that default-mode expectations remain valid. Update the existing PR descriptions with the override, test results and any release or CI dependencies.
+
+## 15. Report
 
 Summarise briefly for all three repositories: branch, commit, push status and PR link, files changed, column indexes chosen, migration version, and the `tdrDataLoadHeader`/`Name` and description used (as these are inferred). Include test results, dependency upgrade blockers and any locally published snapshot dependency; list card items still outstanding (e.g. "Update E2E Tests", Data Services sign-off before production deploy).
