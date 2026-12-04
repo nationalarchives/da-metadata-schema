@@ -1284,56 +1284,6 @@
       ]
     },
     {
-      "key": "witness_reference_number",
-      "$ref": "classpath:/metadata-schema/baseSchema.schema.json#/properties/witness_reference_number",
-      "propertyType": "Supplied",
-      "expectedTDRHeader": true,
-      "allowExport": true,
-      "alternateKeys": [
-        {
-          "tdrFileHeader": "witness reference number",
-          "tdrDataLoadHeader": "WitnessReferenceNumber"
-        }
-      ],
-      "downloadFilesOutputs": [
-        {
-          "domain": "MetadataReviewDetailTemplate",
-          "columnIndex": 31,
-          "editable": true
-        },
-        {
-          "domain": "BagitExportTemplate",
-          "columnIndex": 45,
-          "editable": false
-        }
-      ]
-    },
-    {
-      "key": "holmesURN",
-      "$ref": "classpath:/metadata-schema/baseSchema.schema.json#/properties/holmesURN",
-      "propertyType": "Supplied",
-      "expectedTDRHeader": true,
-      "allowExport": true,
-      "alternateKeys": [
-        {
-          "tdrFileHeader": "holmes URN",
-          "tdrDataLoadHeader": "HolmesURN"
-        }
-      ],
-      "downloadFilesOutputs": [
-        {
-          "domain": "MetadataReviewDetailTemplate",
-          "columnIndex": 32,
-          "editable": true
-        },
-        {
-          "domain": "BagitExportTemplate",
-          "columnIndex": 46,
-          "editable": false
-        }
-      ]
-    },
-    {
       "key": "asset_id",
       "$ref": "classpath:/metadata-schema/baseSchema.schema.json#/properties/asset_id",
       "propertyType": "System",
