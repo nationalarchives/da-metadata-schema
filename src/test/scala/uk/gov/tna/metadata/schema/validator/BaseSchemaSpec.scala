@@ -92,7 +92,7 @@ class BaseSchemaSpec extends BaseSpec {
     }
 
     "pass when witness_reference_number is null or 50 characters" in {
-      val schemaPath = "metadata-schema/baseSchema.schema.json"
+      val schemaPath = "metadata-schema/TDRD-1891-baseSchema.schema.json"
       val testDataPath = "/data/testDataClosurePeriod.json"
       val withValidClosurePeriod = loadAndModifyTestData(testDataPath, "\"closure_period\": \"CLOSURE_PERIOD\"", "\"closure_period\": [1,150]")
       val schemaSetup = createTheSchema(schemaPath)
@@ -109,7 +109,7 @@ class BaseSchemaSpec extends BaseSpec {
     }
 
     "fail when witness_reference_number exceeds 50 characters" in {
-      val schemaPath = "metadata-schema/baseSchema.schema.json"
+      val schemaPath = "metadata-schema/TDRD-1891-baseSchema.schema.json"
       val testDataPath = "/data/testDataClosurePeriod.json"
       val withValidClosurePeriod = loadAndModifyTestData(testDataPath, "\"closure_period\": \"CLOSURE_PERIOD\"", "\"closure_period\": [1,150]")
       val modifiedData = withValidClosurePeriod.replace(
@@ -123,7 +123,7 @@ class BaseSchemaSpec extends BaseSpec {
     }
 
     "fail when witness_reference_number contains a line break" in {
-      val schemaPath = "metadata-schema/baseSchema.schema.json"
+      val schemaPath = "metadata-schema/TDRD-1891-baseSchema.schema.json"
       val testDataPath = "/data/testDataClosurePeriod.json"
       val withValidClosurePeriod = loadAndModifyTestData(testDataPath, "\"closure_period\": \"CLOSURE_PERIOD\"", "\"closure_period\": [1,150]")
       val modifiedData = withValidClosurePeriod.replace(
@@ -137,7 +137,7 @@ class BaseSchemaSpec extends BaseSpec {
     }
 
     "fail when witness_reference_number is not text" in {
-      val schemaPath = "metadata-schema/baseSchema.schema.json"
+      val schemaPath = "metadata-schema/TDRD-1891-baseSchema.schema.json"
       val testDataPath = "/data/testDataClosurePeriod.json"
       val withValidClosurePeriod = loadAndModifyTestData(testDataPath, "\"closure_period\": \"CLOSURE_PERIOD\"", "\"closure_period\": [1,150]")
       val modifiedData = withValidClosurePeriod.replace(
