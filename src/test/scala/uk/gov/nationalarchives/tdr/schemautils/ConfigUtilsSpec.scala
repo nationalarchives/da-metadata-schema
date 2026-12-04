@@ -21,7 +21,7 @@ class ConfigUtilsSpec extends AnyWordSpec {
 
   "config.json" should {
     "contain the correct number of properties" in {
-      propertyKeys.size should equal(51)
+      propertyKeys.size should equal(52)
     }
 
     "not contain duplicate properties" in {
@@ -125,7 +125,7 @@ class ConfigUtilsSpec extends AnyWordSpec {
           "original_identifier", "legal_status", "related_material", "judgment_type", "judgment_update", "judgment_update_type",
           "judgment_update_details", "judgment_neutral_citation", "judgment_no_neutral_citation", "judgment_reference", "evidence_provided_by",
           "date_created", "date_range", "file_name_translation_language", "start_date", "creating_body", "file_name_language", "note",
-          "former_filepath_department", "catalogue_placement", "inventor", "citable_ref_prefix")
+          "former_filepath_department", "catalogue_placement", "inventor", "citable_ref_prefix", "witness_reference_number")
       metadataConfiguration.getPropertiesByPropertyType("unknown") shouldBe List()
     }
   }
@@ -134,8 +134,8 @@ class ConfigUtilsSpec extends AnyWordSpec {
     "give the downloadProperties config for a specified download" in {
       val metadataConfiguration = ConfigUtils.loadConfiguration
       metadataConfiguration.downloadFileDisplayProperties("MetadataDownloadTemplate").length shouldBe 26
-      metadataConfiguration.downloadFileDisplayProperties("BagitExportTemplate").length shouldBe 42
-      metadataConfiguration.downloadFileDisplayProperties("MetadataReviewDetailTemplate").length shouldBe 30
+      metadataConfiguration.downloadFileDisplayProperties("BagitExportTemplate").length shouldBe 43
+      metadataConfiguration.downloadFileDisplayProperties("MetadataReviewDetailTemplate").length shouldBe 31
       metadataConfiguration.downloadFileDisplayProperties("UnknownClientTemplate").length shouldBe 0
     }
 

@@ -381,6 +381,15 @@
       "maxLength": 250,
       "pattern": "^[^\\r\\n]*$"
     },
+    "witness_reference_number": {
+      "description": "The witness reference number",
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 50,
+      "pattern": "^[^\\r\\n]*$"
+    },
     "asset_id": {
       "description": "Asset id for the record",
       "type": "string",
