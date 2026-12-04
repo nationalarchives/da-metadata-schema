@@ -1,16 +1,17 @@
 ---
 name: add-metadata-field
-description: Add a new metadata field from a TDRD "New Metadata Field" Jira card, in da-metadata-schema (base schema, config.json downloads/exports, validation messages, quick guide) and tdr-consignment-api-data (FileProperty DB migration). Use when asked to "add new metadata field <Jira link or key>" or to implement a TDRD card that introduces a metadata property.
+description: Add a new metadata field from a TDRD "New Metadata Field" Jira card, in da-metadata-schema (base schema, config.json downloads/exports, validation messages, quick guide), tdr-consignment-api-data (FileProperty DB migration), and tdr-consignment-export (schema dependency and export tests). Use when asked to "add new metadata field <Jira link or key>" or to implement a TDRD card that introduces a metadata property.
 ---
 
 # Add a new metadata field from a Jira card
 
 The Jira card link or key is: $ARGUMENTS
 
-Two local repositories are changed, each on its own branch with its own commit:
+Three local repositories are changed, each on its own branch with its own commit:
 
 - `da-metadata-schema` (this repository) — steps 2–10. Paths are relative to its root (when users say `main/...` they mean the `main` branch, not a folder).
 - `tdr-consignment-api-data` — step 11. Expected at `../tdr-consignment-api-data` (sibling of this repo). If it is not there, ask the user for its path; do not clone it without asking.
+- `tdr-consignment-export` — step 12. Expected at `../tdr-consignment-export`; if missing, ask for its path rather than cloning it.
 
 ## 1. Read the card
 
@@ -143,6 +144,10 @@ Only if the card asks (skip if it says "DO NOT ADD TO QUICK GUIDE" or the field 
 
 ## 9. Validate
 
+Before validation, check Maven Central for the latest stable versions of the Scala project's declared dependencies, including the meta-build dependencies and sbt plugins (`project/Dependencies.scala`, `project/generator-deps.sbt`, and `project/plugins.sbt`), and update them. Keep related versions aligned and exclude pre-releases. Check the latest stable Scala version in the existing binary-compatible Scala line; do not silently migrate to a new Scala major version.
+
+Handle compatibility changes required by dependency upgrades and run the full tests below. If a major upgrade may break downstream consumers or requires a significant migration, ask the user whether to adopt it or use the latest compatible release. Report any dependency that cannot be updated to its latest stable release, its latest version, and the reason.
+
 ```bash
 python3 -c "import json; [json.load(open(f)) for f in ['config-schema/config.json','metadata-schema/baseSchema.schema.json','guidance/metadata-template.json']]; print('json ok')"
 sbt -batch test
@@ -207,6 +212,21 @@ Every new field needs a row in the `FileProperty` table, added by a Flyway migra
 
    Do not push or open a PR unless asked.
 
-## 12. Report
+## 12. Export project — `tdr-consignment-export`
 
-Summarise briefly for both repositories: branch, commit, files changed, column indexes chosen, migration version, and the `tdrDataLoadHeader`/`Name` and description used (as these are inferred). List card items still outstanding (e.g. "Update E2E Tests", Data Services sign-off before production deploy).
+1. In `da-metadata-schema`, publish the current version and resources locally:
+
+   ```bash
+   sbt -batch copySchema copyValidationMessageProperties copyGuidanceProperties package publishLocal
+   ```
+
+   Read the actual version from `version.sbt`; do not assume the previous release or use a cached artifact.
+2. In `../tdr-consignment-export`, inspect `git status` before changing branches. Fetch the remote and create a branch from up-to-date `origin/master`, preferably with the same name as the schema branch. If the working tree is dirty, preserve its changes and ask the user how to proceed; never overwrite or commit pre-existing changes without permission. Do not overwrite an existing local or remote branch.
+3. Set `schemaConfig` in `project/Dependencies.scala` to the locally published schema version and confirm the export tests actually resolve its new fields. Check and update the latest stable compatible versions of the export project's dependencies, overrides, and sbt plugins; keep dependency families aligned. Follow the compatibility and reporting guidance in step 9.
+4. If the field is included in `BagitExportTemplate`, update `bagit-export/src/test/scala/uk/gov/nationalarchives/consignmentexport/BagAdditionalFilesSpec.scala` for its ordered properties, CSV headers and values in both Standard and Judgment transfers. Include a populated field value and verify absent values, including folders. Preserve tests for other fields.
+5. Run `sbt -batch test` in the export repository and inspect the diff. If integration tests require unavailable services, report the exact limitation; do not claim they passed.
+6. Commit only the intended export changes with the Copilot co-author trailer and push the new export branch. A locally published `-SNAPSHOT` is not necessarily available to CI or other developers: ask the user before committing an unavailable dependency version. If they choose the expected non-snapshot release version, use it for the commit and explain that CI must be rerun after publication. Do not pretend that passing against a local artifact proves remote builds will work.
+
+## 13. Report
+
+Summarise briefly for all three repositories: branch, commit and push status, files changed, column indexes chosen, migration version, and the `tdrDataLoadHeader`/`Name` and description used (as these are inferred). Include test results, dependency upgrade blockers and any locally published snapshot dependency; list card items still outstanding (e.g. "Update E2E Tests", Data Services sign-off before production deploy).
