@@ -90,5 +90,64 @@ class BaseSchemaSpec extends BaseSpec {
       val errors: util.Set[ValidationMessage] = schemaSetup.validate(modifiedData, InputFormat.JSON)
       errors.asScala.toArray.map(_.getMessage) should contain("$.original_identifier: must be at most 500 characters long")
     }
+
+    "pass when witness_reference_number is null or 50 characters" in {
+      val schemaPath = "metadata-schema/TDRD-1891-baseSchema.schema.json"
+      val testDataPath = "/data/testDataClosurePeriod.json"
+      val withValidClosurePeriod = loadAndModifyTestData(testDataPath, "\"closure_period\": \"CLOSURE_PERIOD\"", "\"closure_period\": [1,150]")
+      val schemaSetup = createTheSchema(schemaPath)
+      val values = List("null", "\"" + "x" * 50 + "\"")
+
+      values.foreach { value =>
+        val modifiedData = withValidClosurePeriod.replace(
+          "\"title_alternate\": \"alternative title\"",
+          "\"title_alternate\": \"alternative title\", \"witness_reference_number\": " + value
+        )
+        val errors: util.Set[ValidationMessage] = schemaSetup.validate(modifiedData, InputFormat.JSON)
+        errors.asScala.toArray.map(_.getMessage) shouldBe empty
+      }
+    }
+
+    "fail when witness_reference_number exceeds 50 characters" in {
+      val schemaPath = "metadata-schema/TDRD-1891-baseSchema.schema.json"
+      val testDataPath = "/data/testDataClosurePeriod.json"
+      val withValidClosurePeriod = loadAndModifyTestData(testDataPath, "\"closure_period\": \"CLOSURE_PERIOD\"", "\"closure_period\": [1,150]")
+      val modifiedData = withValidClosurePeriod.replace(
+        "\"title_alternate\": \"alternative title\"",
+        "\"title_alternate\": \"alternative title\", \"witness_reference_number\": \"" + "x" * 51 + "\""
+      )
+      val schemaSetup = createTheSchema(schemaPath)
+
+      val errors: util.Set[ValidationMessage] = schemaSetup.validate(modifiedData, InputFormat.JSON)
+      errors.asScala.toArray.map(_.getMessage) should contain("$.witness_reference_number: must be at most 50 characters long")
+    }
+
+    "fail when witness_reference_number contains a line break" in {
+      val schemaPath = "metadata-schema/TDRD-1891-baseSchema.schema.json"
+      val testDataPath = "/data/testDataClosurePeriod.json"
+      val withValidClosurePeriod = loadAndModifyTestData(testDataPath, "\"closure_period\": \"CLOSURE_PERIOD\"", "\"closure_period\": [1,150]")
+      val modifiedData = withValidClosurePeriod.replace(
+        "\"title_alternate\": \"alternative title\"",
+        "\"title_alternate\": \"alternative title\", \"witness_reference_number\": \"line1\\nline2\""
+      )
+      val schemaSetup = createTheSchema(schemaPath)
+
+      val errors: util.Set[ValidationMessage] = schemaSetup.validate(modifiedData, InputFormat.JSON)
+      errors.asScala.toArray.map(_.getMessage) should contain("$.witness_reference_number: does not match the regex pattern ^[^\\r\\n]*$")
+    }
+
+    "fail when witness_reference_number is not text" in {
+      val schemaPath = "metadata-schema/TDRD-1891-baseSchema.schema.json"
+      val testDataPath = "/data/testDataClosurePeriod.json"
+      val withValidClosurePeriod = loadAndModifyTestData(testDataPath, "\"closure_period\": \"CLOSURE_PERIOD\"", "\"closure_period\": [1,150]")
+      val modifiedData = withValidClosurePeriod.replace(
+        "\"title_alternate\": \"alternative title\"",
+        "\"title_alternate\": \"alternative title\", \"witness_reference_number\": 1"
+      )
+      val schemaSetup = createTheSchema(schemaPath)
+
+      val errors: util.Set[ValidationMessage] = schemaSetup.validate(modifiedData, InputFormat.JSON)
+      errors.asScala.toArray.map(_.getMessage) should contain("$.witness_reference_number: integer found, [string, null] expected")
+    }
   }
 }
