@@ -12,7 +12,9 @@ import scala.util.Using
 
 class ConfigUtilsSpec extends AnyWordSpec {
 
-  private val nodeSchema = Using(Source.fromResource(ConfigUtils.mapToMetadataEnvironmentFile("config-schema/config.json")))(_.mkString)
+  private val configResource = ConfigUtils.mapToMetadataEnvironmentFile("config-schema/config.json")
+  private val witnessOverride = configResource == "config-schema/TDRD-1891-config.json"
+  private val nodeSchema = Using(Source.fromResource(configResource))(_.mkString)
   private val mapper = new ObjectMapper()
   private val configData = mapper.readTree(nodeSchema.get).toPrettyString
   private val configItems = decode[Config](configData).getOrElse(Config(List.empty[ConfigItem])).configItems
@@ -21,7 +23,7 @@ class ConfigUtilsSpec extends AnyWordSpec {
 
   "config.json" should {
     "contain the correct number of properties" in {
-      propertyKeys.size should equal(51)
+      propertyKeys.size should equal(if (witnessOverride) 52 else 51)
     }
 
     "not contain duplicate properties" in {
@@ -118,24 +120,45 @@ class ConfigUtilsSpec extends AnyWordSpec {
       metadataConfiguration.getPropertiesByPropertyType("System") shouldBe
         List("file_path", "file_name", "date_last_modified", "file_size", "UUID", "file_reference",
           "parent_reference", "file_type", "client_side_checksum", "server_side_checksum", "asset_id")
-      metadataConfiguration.getPropertiesByPropertyType("Supplied") shouldBe
+      metadataConfiguration.getPropertiesByPropertyType("Supplied") shouldBe (
         List("end_date", "description", "former_reference_department", "closure_type", "closure_start_date", "closure_period",
           "foi_exemption_code", "foi_exemption_asserted", "title_closed", "description_closed", "description_alternate", "title_alternate",
           "language", "file_name_translation", "rights_copyright", "copyright_details", "restrictions_on_use", "held_by",
           "original_identifier", "legal_status", "related_material", "judgment_type", "judgment_update", "judgment_update_type",
           "judgment_update_details", "judgment_neutral_citation", "judgment_no_neutral_citation", "judgment_reference", "evidence_provided_by",
           "date_created", "date_range", "file_name_translation_language", "start_date", "creating_body", "file_name_language", "note",
-          "former_filepath_department", "catalogue_placement", "inventor", "citable_ref_prefix")
+          "former_filepath_department", "catalogue_placement", "inventor", "citable_ref_prefix") ++
+          (if (witnessOverride) List("witness_reference_number") else Nil))
       metadataConfiguration.getPropertiesByPropertyType("unknown") shouldBe List()
     }
   }
 
   "ConfigUtils should load configuration and provide a downloadProperties method that" should {
+    "expose the witness field only with the TDRD-1891 override" in {
+      val metadataConfiguration = ConfigUtils.loadConfiguration
+      val key = "witness_reference_number"
+      val review = metadataConfiguration.downloadFileDisplayProperties("MetadataReviewDetailTemplate").find(_.key == key)
+      val bagit = metadataConfiguration.downloadFileDisplayProperties("BagitExportTemplate").find(_.key == key)
+
+      metadataConfiguration.downloadFileDisplayProperties("MetadataDownloadTemplate").exists(_.key == key) shouldBe false
+      if (witnessOverride) {
+        metadataConfiguration.getPropertyType(key) shouldBe "string"
+        metadataConfiguration.inputToPropertyMapper("tdrDataLoadHeader")("WitnessReferenceNumber") shouldBe key
+        metadataConfiguration.propertyToOutputMapper("expectedTDRHeader")(key) shouldBe "true"
+        review shouldBe Some(ConfigUtils.DownloadFileDisplayProperty(key, 31, true))
+        bagit shouldBe Some(ConfigUtils.DownloadFileDisplayProperty(key, 45, false))
+      } else {
+        metadataConfiguration.getPropertyType(key) shouldBe ""
+        review shouldBe None
+        bagit shouldBe None
+      }
+    }
+
     "give the downloadProperties config for a specified download" in {
       val metadataConfiguration = ConfigUtils.loadConfiguration
       metadataConfiguration.downloadFileDisplayProperties("MetadataDownloadTemplate").length shouldBe 26
-      metadataConfiguration.downloadFileDisplayProperties("BagitExportTemplate").length shouldBe 42
-      metadataConfiguration.downloadFileDisplayProperties("MetadataReviewDetailTemplate").length shouldBe 30
+      metadataConfiguration.downloadFileDisplayProperties("BagitExportTemplate").length shouldBe (if (witnessOverride) 43 else 42)
+      metadataConfiguration.downloadFileDisplayProperties("MetadataReviewDetailTemplate").length shouldBe (if (witnessOverride) 31 else 30)
       metadataConfiguration.downloadFileDisplayProperties("UnknownClientTemplate").length shouldBe 0
     }
 
@@ -274,6 +297,15 @@ class ConfigUtilsSpec extends AnyWordSpec {
   }
 
   "mapToMetadataEnvironmentFile" should {
+
+    "select the witness config and schema only for the matching override" in {
+      val config = "config-schema/config.json"
+      val schema = "metadata-schema/baseSchema.schema.json"
+      ConfigUtils.mapToMetadataEnvironmentFile(config, None) shouldBe config
+      ConfigUtils.mapToMetadataEnvironmentFile(schema, None) shouldBe schema
+      ConfigUtils.mapToMetadataEnvironmentFile(config, Some("TDRD-1891-")) shouldBe "config-schema/TDRD-1891-config.json"
+      ConfigUtils.mapToMetadataEnvironmentFile(schema, Some("TDRD-1891-")) shouldBe "metadata-schema/TDRD-1891-baseSchema.schema.json"
+    }
 
     "return original resource name when environment-specific file does not exist" in {
       val testCases = List(
