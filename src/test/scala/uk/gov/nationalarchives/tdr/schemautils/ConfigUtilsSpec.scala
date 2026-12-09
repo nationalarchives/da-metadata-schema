@@ -23,7 +23,7 @@ class ConfigUtilsSpec extends AnyWordSpec {
 
   "config.json" should {
     "contain the correct number of properties" in {
-      propertyKeys.size should equal(if (witnessOverride) 52 else 51)
+      propertyKeys.size should equal(if (witnessOverride) 53 else 51)
     }
 
     "not contain duplicate properties" in {
@@ -128,7 +128,7 @@ class ConfigUtilsSpec extends AnyWordSpec {
           "judgment_update_details", "judgment_neutral_citation", "judgment_no_neutral_citation", "judgment_reference", "evidence_provided_by",
           "date_created", "date_range", "file_name_translation_language", "start_date", "creating_body", "file_name_language", "note",
           "former_filepath_department", "catalogue_placement", "inventor", "citable_ref_prefix") ++
-          (if (witnessOverride) List("witness_reference_number") else Nil))
+          (if (witnessOverride) List("witness_reference_number", "holmes_urn") else Nil))
       metadataConfiguration.getPropertiesByPropertyType("unknown") shouldBe List()
     }
   }
@@ -154,11 +154,32 @@ class ConfigUtilsSpec extends AnyWordSpec {
       }
     }
 
+    "expose the holmes URN field only with the TDRD-1891 override" in {
+      val metadataConfiguration = ConfigUtils.loadConfiguration
+      val key = "holmes_urn"
+      val review = metadataConfiguration.downloadFileDisplayProperties("MetadataReviewDetailTemplate").find(_.key == key)
+      val bagit = metadataConfiguration.downloadFileDisplayProperties("BagitExportTemplate").find(_.key == key)
+
+      metadataConfiguration.downloadFileDisplayProperties("MetadataDownloadTemplate").exists(_.key == key) shouldBe false
+      if (witnessOverride) {
+        metadataConfiguration.getPropertyType(key) shouldBe "string"
+        metadataConfiguration.inputToPropertyMapper("tdrFileHeader")("holmes URN") shouldBe key
+        metadataConfiguration.inputToPropertyMapper("tdrDataLoadHeader")("HolmesURN") shouldBe key
+        metadataConfiguration.propertyToOutputMapper("expectedTDRHeader")(key) shouldBe "true"
+        review shouldBe Some(ConfigUtils.DownloadFileDisplayProperty(key, 32, true))
+        bagit shouldBe Some(ConfigUtils.DownloadFileDisplayProperty(key, 46, false))
+      } else {
+        metadataConfiguration.getPropertyType(key) shouldBe ""
+        review shouldBe None
+        bagit shouldBe None
+      }
+    }
+
     "give the downloadProperties config for a specified download" in {
       val metadataConfiguration = ConfigUtils.loadConfiguration
       metadataConfiguration.downloadFileDisplayProperties("MetadataDownloadTemplate").length shouldBe 26
-      metadataConfiguration.downloadFileDisplayProperties("BagitExportTemplate").length shouldBe (if (witnessOverride) 43 else 42)
-      metadataConfiguration.downloadFileDisplayProperties("MetadataReviewDetailTemplate").length shouldBe (if (witnessOverride) 31 else 30)
+      metadataConfiguration.downloadFileDisplayProperties("BagitExportTemplate").length shouldBe (if (witnessOverride) 44 else 42)
+      metadataConfiguration.downloadFileDisplayProperties("MetadataReviewDetailTemplate").length shouldBe (if (witnessOverride) 32 else 30)
       metadataConfiguration.downloadFileDisplayProperties("UnknownClientTemplate").length shouldBe 0
     }
 
