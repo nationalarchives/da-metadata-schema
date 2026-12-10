@@ -390,6 +390,15 @@
       "maxLength": 50,
       "pattern": "^[^\\r\\n]*$"
     },
+    "holmes_urn": {
+      "description": "The Holmes URN",
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 50,
+      "pattern": "^[^\\r\\n]*$"
+    },
     "asset_id": {
       "description": "Asset id for the record",
       "type": "string",

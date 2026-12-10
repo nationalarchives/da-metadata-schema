@@ -149,5 +149,31 @@ class BaseSchemaSpec extends BaseSpec {
       val errors: util.Set[ValidationMessage] = schemaSetup.validate(modifiedData, InputFormat.JSON)
       errors.asScala.toArray.map(_.getMessage) should contain("$.witness_reference_number: integer found, [string, null] expected")
     }
+
+    "validate holmes_urn as optional text of at most 50 characters without line breaks" in {
+      val schemaPath = "metadata-schema/TDRD-1891-baseSchema.schema.json"
+      val testDataPath = "/data/testDataClosurePeriod.json"
+      val withValidClosurePeriod = loadAndModifyTestData(testDataPath, "\"closure_period\": \"CLOSURE_PERIOD\"", "\"closure_period\": [1,150]")
+      val schemaSetup = createTheSchema(schemaPath)
+      val cases = List(
+        "null" -> None,
+        "\"" + "x" * 50 + "\"" -> None,
+        "\"" + "x" * 51 + "\"" -> Some("$.holmes_urn: must be at most 50 characters long"),
+        "\"line1\\nline2\"" -> Some("$.holmes_urn: does not match the regex pattern ^[^\\r\\n]*$"),
+        "1" -> Some("$.holmes_urn: integer found, [string, null] expected")
+      )
+
+      cases.foreach { case (value, expectedError) =>
+        val modifiedData = withValidClosurePeriod.replace(
+          "\"title_alternate\": \"alternative title\"",
+          "\"title_alternate\": \"alternative title\", \"holmes_urn\": " + value
+        )
+        val messages = schemaSetup.validate(modifiedData, InputFormat.JSON).asScala.toArray.map(_.getMessage)
+        expectedError match {
+          case Some(error) => messages should contain(error)
+          case None        => messages shouldBe empty
+        }
+      }
+    }
   }
 }
